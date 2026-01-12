@@ -1,0 +1,66 @@
+services:
+  oracle-xe:
+    image: container-registry.oracle.com/database/express:21.3.0-xe
+    container_name: oracle-xe-21c
+    environment:
+      - ORACLE_PWD=${ORACLE_PWD:-ApexDev123!}
+      - ORACLE_CHARACTERSET=AL32UTF8
+    ports:
+      - "1521:1521"
+      - "5500:5500"
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+      - ./apex-install:/opt/oracle/apex-install
+      - ./scripts:/opt/oracle/scripts/startup
+    healthcheck:
+      test: ["CMD", "sqlplus", "-L", "sys/${ORACLE_PWD:-ApexDev123!}@//localhost:1521/XE as sysdba", "@/dev/null"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 300s
+    shm_size: 2g
+    networks:
+      - apex-network
+
+  ords:
+    image: container-registry.oracle.com/database/ords:latest
+    container_name: ords-apex
+    depends_on:
+      oracle-xe:
+        condition: service_healthy
+    environment:
+      - ORACLE_HOST=oracle-xe
+      - ORACLE_PORT=1521
+      - ORACLE_SERVICE=XEPDB1
+      - ORACLE_PWD=${ORACLE_PWD:-ApexDev123!}
+      - ORDS_PORT=8080
+      - APEX_PUBLIC_USER_PWD=${ORACLE_PWD:-ApexDev123!}
+      - APEX_LISTENER_PWD=${ORACLE_PWD:-ApexDev123!}
+      - APEX_REST_PUBLIC_USER_PWD=${ORACLE_PWD:-ApexDev123!}
+    ports:
+      - "8080:8080"
+      - "8443:8443"
+    volumes:
+      - ords-config:/etc/ords/config
+    networks:
+      - apex-network
+
+  workspace:
+    image: mcr.microsoft.com/devcontainers/base:ubuntu
+    container_name: apex-workspace
+    depends_on:
+      - oracle-xe
+      - ords
+    volumes:
+      - ..:/workspace:cached
+    command: sleep infinity
+    networks:
+      - apex-network
+
+networks:
+  apex-network:
+    driver: bridge
+
+volumes:
+  oracle-data:
+  ords-config:
