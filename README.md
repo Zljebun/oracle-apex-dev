@@ -4,65 +4,120 @@ Cloud development environment with Oracle XE 21c and Oracle APEX.
 
 ## Quick Start
 
-### 1. Prerequisites
-
-Before creating Codespace, add these secrets to GitHub:
-- Go to: `Settings` → `Secrets and variables` → `Codespaces`
-- Add secret: `ORACLE_PWD` (your Oracle password, e.g., `ApexDev123!`)
-
-### 2. Create Codespace
+### 1. Create Codespace
 
 1. Click **Code** → **Codespaces** → **Create codespace on main**
-2. Wait ~10-15 minutes for Oracle XE to start
-3. Access APEX at: `http://localhost:8080/ords/apex`
+2. Wait ~10-15 minutes for Oracle XE to initialize
+3. Oracle database will be ready on port 1521
+
+### 2. Add GitHub Secret (Optional)
+
+For custom Oracle password, add secret before creating Codespace:
+- Go to: `Settings` → `Secrets and variables` → `Codespaces`
+- Add secret: `ORACLE_PWD` (default: `ApexDev123!`)
 
 ## Access Details
 
-| Service | URL/Connection |
-|---------|----------------|
-| **APEX** | http://localhost:8080/ords/apex |
-| **Oracle DB** | localhost:1521 |
+| Service | Connection |
+|---------|------------|
+| **Oracle DB Host** | localhost |
+| **Oracle DB Port** | 1521 |
 | **SID** | XE |
 | **PDB** | XEPDB1 |
-| **SYS Password** | $ORACLE_PWD |
+| **SYS Password** | ApexDev123! (or your ORACLE_PWD secret) |
 
-## First Login to APEX
+## Connecting to Oracle
 
-1. Open http://localhost:8080/ords/apex
-2. Workspace: `INTERNAL`
-3. Username: `ADMIN`
-4. Password: `Welcome_1` (change on first login)
-
-## Connecting with SQL
+### From Terminal
 
 ```bash
-# From workspace terminal
-sqlplus sys/$ORACLE_PWD@oracle-xe:1521/XEPDB1 as sysdba
+# Interactive SQL
+docker exec -it oracle-xe-21c sqlplus sys/ApexDev123!@localhost:1521/XEPDB1 as sysdba
+
+# Run SQL file
+docker exec -i oracle-xe-21c sqlplus sys/ApexDev123!@localhost:1521/XEPDB1 as sysdba < script.sql
 ```
 
-## Upgrading APEX to 24.1
+### From VS Code
 
-APEX 24.1 must be manually downloaded from Oracle (requires Oracle account):
+1. Install Oracle Developer Tools extension (pre-installed)
+2. Create connection:
+   - Host: localhost
+   - Port: 1521
+   - Service: XEPDB1
+   - Username: sys
+   - Password: ApexDev123!
+   - Role: SYSDBA
 
-1. Download from: https://www.oracle.com/tools/downloads/apex-downloads/
-2. Upload to `.devcontainer/apex-install/`
-3. Run upgrade:
-   ```sql
-   @apexins.sql SYSAUX SYSAUX TEMP /i/
-   ```
+## Installing APEX 24.1
+
+APEX must be manually downloaded from Oracle (requires Oracle account):
+
+### Step 1: Download APEX
+
+1. Go to: https://www.oracle.com/tools/downloads/apex-downloads/
+2. Download "Oracle APEX 24.1 - All languages"
+3. Upload ZIP to `/workspaces/oracle-apex-dev/apex-install/`
+
+### Step 2: Extract and Install
+
+```bash
+# Extract APEX
+cd /workspaces/oracle-apex-dev/apex-install
+unzip apex_24.1.zip
+
+# Copy to container
+docker cp apex /workspaces/oracle-apex-dev/apex-install/apex oracle-xe-21c:/opt/oracle/
+
+# Install APEX
+docker exec -it oracle-xe-21c bash -c "
+cd /opt/oracle/apex
+sqlplus sys/ApexDev123!@localhost:1521/XEPDB1 as sysdba <<EOF
+@apexins.sql SYSAUX SYSAUX TEMP /i/
+EOF
+"
+```
+
+### Step 3: Configure APEX Admin
+
+```bash
+docker exec -it oracle-xe-21c sqlplus sys/ApexDev123!@localhost:1521/XEPDB1 as sysdba <<EOF
+@/opt/oracle/apex/apxchpwd.sql
+EOF
+```
+
+### Step 4: Install ORDS (for web access)
+
+```bash
+# Pull ORDS image
+docker pull container-registry.oracle.com/database/ords:latest
+
+# Run ORDS
+docker run -d \
+  --name ords-apex \
+  --network apex-network \
+  -p 8080:8080 \
+  -e ORACLE_HOST=oracle-xe-21c \
+  -e ORACLE_PORT=1521 \
+  -e ORACLE_SERVICE=XEPDB1 \
+  -e ORACLE_PWD=ApexDev123! \
+  container-registry.oracle.com/database/ords:latest
+```
+
+Then access APEX at: http://localhost:8080/ords/apex
 
 ## Project Structure
 
 ```
 oracle-apex-dev/
 ├── .devcontainer/
-│   ├── devcontainer.json
-│   ├── docker-compose.yml
-│   ├── wait-for-oracle.sh
-│   ├── apex-install/      # Place APEX installation files here
-│   └── scripts/           # SQL scripts (run on startup)
+│   ├── devcontainer.json     # Codespace configuration
+│   ├── setup-oracle.sh       # Oracle startup script
+│   ├── docker-compose.yml    # (reference only)
+│   └── scripts/              # SQL scripts
+├── apex-install/             # Place APEX installation files here
 ├── src/
-│   └── applications/      # APEX application exports
+│   └── applications/         # APEX application exports
 └── README.md
 ```
 
@@ -79,12 +134,40 @@ claude
 # Check Oracle status
 docker logs oracle-xe-21c
 
-# Check ORDS status
-docker logs ords-apex
+# Restart Oracle
+docker restart oracle-xe-21c
 
-# Connect to Oracle
-sqlplus sys/$ORACLE_PWD@oracle-xe:1521/XEPDB1 as sysdba
+# Stop Oracle
+docker stop oracle-xe-21c
 
-# Export APEX application
-apex export -applicationid 100 -workspaceid DEV_WORKSPACE
+# Start Oracle
+docker start oracle-xe-21c
+
+# Oracle container shell
+docker exec -it oracle-xe-21c bash
 ```
+
+## Troubleshooting
+
+### Oracle not starting
+
+Check logs:
+```bash
+docker logs oracle-xe-21c
+```
+
+If memory issue, ensure Codespace has 8GB RAM (check devcontainer.json hostRequirements).
+
+### Cannot connect to database
+
+Wait for initialization (first run takes 5-10 minutes):
+```bash
+# Check if database is ready
+docker exec oracle-xe-21c sqlplus -s /nolog <<< "connect sys/ApexDev123! as sysdba
+select status from v\$instance;
+exit"
+```
+
+### ORDS not connecting
+
+Ensure Oracle is fully initialized before starting ORDS.

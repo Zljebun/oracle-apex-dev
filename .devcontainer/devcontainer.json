@@ -1,10 +1,11 @@
 {
-  "name": "Oracle APEX Dev (XE 21c + APEX 24.1)",
-  "dockerComposeFile": "docker-compose.yml",
-  "service": "workspace",
-  "workspaceFolder": "/workspace",
+  "name": "Oracle APEX Dev (XE 21c + APEX)",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
 
   "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {
+      "dockerDashComposeVersion": "v2"
+    },
     "ghcr.io/devcontainers/features/node:1": { "version": "20" },
     "ghcr.io/devcontainers/features/git:1": {},
     "ghcr.io/devcontainers/features/sshd:1": { "version": "latest" }
@@ -17,7 +18,7 @@
     "8443": { "label": "APEX (HTTPS)", "onAutoForward": "ignore" }
   },
 
-  "postStartCommand": "bash /workspace/.devcontainer/wait-for-oracle.sh",
+  "postCreateCommand": "bash .devcontainer/setup-oracle.sh",
 
   "customizations": {
     "vscode": {
@@ -33,10 +34,7 @@
   },
 
   "remoteEnv": {
-    "ORACLE_HOME": "/opt/oracle/product/21c/dbhomeXE",
-    "ORACLE_SID": "XE",
-    "ORACLE_PWD": "${localEnv:ORACLE_PWD}",
-    "APEX_VERSION": "24.1"
+    "ORACLE_PWD": "${localEnv:ORACLE_PWD:ApexDev123!}"
   },
 
   "hostRequirements": {
