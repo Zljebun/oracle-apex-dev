@@ -1,173 +1,150 @@
 # Oracle APEX Development Environment
 
-Cloud development environment with Oracle XE 21c and Oracle APEX.
+Cloud development environment sa Oracle XE 21c i Oracle APEX 24.2 na GitHub Codespaces.
 
-## Quick Start
+## 🚀 Brzi Start (15 minuta)
 
-### 1. Create Codespace
+### Korak 1: Kreiraj Codespace
+1. Klikni **Code** → **Codespaces** → **Create codespace on main**
+2. Čekaj ~10 minuta dok se Oracle XE pokrene
 
-1. Click **Code** → **Codespaces** → **Create codespace on main**
-2. Wait ~10-15 minutes for Oracle XE to initialize
-3. Oracle database will be ready on port 1521
+### Korak 2: Preuzmi APEX
+1. Idi na: https://www.oracle.com/tools/downloads/apex-downloads/
+2. Prijavi se sa Oracle account-om (besplatan)
+3. Preuzmi **Oracle APEX 24.2**
 
-### 2. Add GitHub Secret (Optional)
-
-For custom Oracle password, add secret before creating Codespace:
-- Go to: `Settings` → `Secrets and variables` → `Codespaces`
-- Add secret: `ORACLE_PWD` (default: `ApexDev123!`)
-
-## Access Details
-
-| Service | Connection |
-|---------|------------|
-| **Oracle DB Host** | localhost |
-| **Oracle DB Port** | 1521 |
-| **SID** | XE |
-| **PDB** | XEPDB1 |
-| **SYS Password** | ApexDev123! (or your ORACLE_PWD secret) |
-
-## Connecting to Oracle
-
-### From Terminal
-
+### Korak 3: Upload i Instaliraj
+1. U Codespace-u, upload-uj ZIP u folder `apex-install/`
+2. U terminalu pokreni:
 ```bash
-# Interactive SQL
-docker exec -it oracle-xe-21c sqlplus sys/ApexDev123!@localhost:1521/XEPDB1 as sysdba
-
-# Run SQL file
-docker exec -i oracle-xe-21c sqlplus sys/ApexDev123!@localhost:1521/XEPDB1 as sysdba < script.sql
+bash .devcontainer/install-apex-full.sh
 ```
+3. Čekaj ~15 minuta
 
-### From VS Code
+### Korak 4: Otvori APEX
+1. Klikni na **PORTS** tab (dolje)
+2. Nađi port **8080**
+3. Klikni **globe icon** da otvoriš u browseru
 
-1. Install Oracle Developer Tools extension (pre-installed)
-2. Create connection:
-   - Host: localhost
-   - Port: 1521
-   - Service: XEPDB1
-   - Username: sys
-   - Password: ApexDev123!
-   - Role: SYSDBA
+---
 
-## Installing APEX 24.1
+## 📋 Login Podaci
 
-APEX must be manually downloaded from Oracle (requires Oracle account):
+### APEX Development
+| Polje | Vrijednost |
+|-------|------------|
+| URL | http://localhost:8080/ords/apex |
+| Workspace | `TEST_WS` |
+| Username | `DEV` |
+| Password | `dev123` |
 
-### Step 1: Download APEX
+### APEX Administration
+| Polje | Vrijednost |
+|-------|------------|
+| URL | http://localhost:8080/ords/apex_admin |
+| Workspace | `INTERNAL` |
+| Username | `ADMIN` |
+| Password | `ApexAdmin123!` |
 
-1. Go to: https://www.oracle.com/tools/downloads/apex-downloads/
-2. Download "Oracle APEX 24.1 - All languages"
-3. Upload ZIP to `/workspaces/oracle-apex-dev/apex-install/`
+### Oracle Database
+| Polje | Vrijednost |
+|-------|------------|
+| Host | localhost |
+| Port | 1521 |
+| SID | XE |
+| PDB | XEPDB1 |
+| SYS Password | ApexDev123! |
 
-### Step 2: Extract and Install
+---
 
-```bash
-# Extract APEX
-cd /workspaces/oracle-apex-dev/apex-install
-unzip apex_24.1.zip
-
-# Copy to container
-docker cp apex /workspaces/oracle-apex-dev/apex-install/apex oracle-xe-21c:/opt/oracle/
-
-# Install APEX
-docker exec -it oracle-xe-21c bash -c "
-cd /opt/oracle/apex
-sqlplus sys/ApexDev123!@localhost:1521/XEPDB1 as sysdba <<EOF
-@apexins.sql SYSAUX SYSAUX TEMP /i/
-EOF
-"
-```
-
-### Step 3: Configure APEX Admin
-
-```bash
-docker exec -it oracle-xe-21c sqlplus sys/ApexDev123!@localhost:1521/XEPDB1 as sysdba <<EOF
-@/opt/oracle/apex/apxchpwd.sql
-EOF
-```
-
-### Step 4: Install ORDS (for web access)
-
-```bash
-# Pull ORDS image
-docker pull container-registry.oracle.com/database/ords:latest
-
-# Run ORDS
-docker run -d \
-  --name ords-apex \
-  --network apex-network \
-  -p 8080:8080 \
-  -e ORACLE_HOST=oracle-xe-21c \
-  -e ORACLE_PORT=1521 \
-  -e ORACLE_SERVICE=XEPDB1 \
-  -e ORACLE_PWD=ApexDev123! \
-  container-registry.oracle.com/database/ords:latest
-```
-
-Then access APEX at: http://localhost:8080/ords/apex
-
-## Project Structure
+## 📁 Struktura Projekta
 
 ```
 oracle-apex-dev/
 ├── .devcontainer/
-│   ├── devcontainer.json     # Codespace configuration
-│   ├── setup-oracle.sh       # Oracle startup script
-│   ├── docker-compose.yml    # (reference only)
-│   └── scripts/              # SQL scripts
-├── apex-install/             # Place APEX installation files here
+│   ├── devcontainer.json      # Codespace konfiguracija
+│   ├── setup-oracle.sh        # Oracle startup skripta
+│   └── install-apex-full.sh   # APEX automatska instalacija
+├── apex-install/              # APEX ZIP upload folder
 ├── src/
-│   └── applications/         # APEX application exports
+│   └── applications/          # APEX application exports
 └── README.md
 ```
 
-## Claude Code
+---
 
-Claude Code CLI is pre-installed. Just run:
-```bash
-claude
-```
-
-## Useful Commands
+## 🛠 Korisne Komande
 
 ```bash
-# Check Oracle status
-docker logs oracle-xe-21c
+# Status kontejnera
+docker ps
+
+# Oracle logovi
+docker logs oracle-xe-21c --tail 50
+
+# ORDS logovi
+docker logs ords-apex --tail 50
 
 # Restart Oracle
 docker restart oracle-xe-21c
 
-# Stop Oracle
-docker stop oracle-xe-21c
+# Restart ORDS
+docker restart ords-apex
 
-# Start Oracle
-docker start oracle-xe-21c
-
-# Oracle container shell
-docker exec -it oracle-xe-21c bash
+# SQL*Plus pristup
+docker exec -it oracle-xe-21c sqlplus sys/ApexDev123!@localhost:1521/XEPDB1 as sysdba
 ```
 
-## Troubleshooting
+---
 
-### Oracle not starting
+## 🔧 Troubleshooting
 
-Check logs:
+### Oracle se ne pokreće
 ```bash
 docker logs oracle-xe-21c
 ```
 
-If memory issue, ensure Codespace has 8GB RAM (check devcontainer.json hostRequirements).
-
-### Cannot connect to database
-
-Wait for initialization (first run takes 5-10 minutes):
+### APEX ne radi (HTTP 570)
+Korisnici su zaključani. Pokreni:
 ```bash
-# Check if database is ready
-docker exec oracle-xe-21c sqlplus -s /nolog <<< "connect sys/ApexDev123! as sysdba
-select status from v\$instance;
-exit"
+docker exec oracle-xe-21c sqlplus -s sys/ApexDev123!@localhost:1521/XEPDB1 as sysdba <<EOF
+ALTER USER APEX_PUBLIC_USER ACCOUNT UNLOCK;
+EOF
 ```
 
-### ORDS not connecting
+### Port 8080 nije dostupan
+U PORTS tabu, desni klik na 8080 → "Port Visibility" → "Public"
 
-Ensure Oracle is fully initialized before starting ORDS.
+---
+
+## 📦 Šta je uključeno
+
+- **Oracle XE 21c** - Express Edition baza podataka
+- **Oracle APEX 24.2** - Low-code development platform
+- **ORDS 25.4** - Oracle REST Data Services
+- **Claude Code CLI** - AI asistent za razvoj
+- **VS Code Extensions** - Oracle Developer Tools
+
+---
+
+## 🔄 Za novi projekat
+
+Ovaj repozitorijum možeš koristiti kao template:
+1. Settings → Check "Template repository"
+2. Za novi projekat: "Use this template"
+
+Ili jednostavno kloniraj i kreiraj novi Codespace.
+
+---
+
+## 📝 Test Aplikacija
+
+Automatski se kreira:
+- **Aplikacija ID**: 1000
+- **Ime**: Employees App
+- **Stranica**: Interactive Report sa EMPLOYEES tabelom
+- **Podaci**: 5 test zapisa
+
+---
+
+Kreirano: Januar 2026.
